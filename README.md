@@ -79,7 +79,11 @@ DSH 设置 → 单向时间锁。
 - 点确定启动：三回合自绘确认，第二回合按钮左右互换（防手快连点），三回合都确认才发请求。
 - 页面上同时显示当前状态与剩余时间。
 
-启动请求只接受来自设置页的调用：必须带 loopback 的 `Origin` 与 `Sec-Fetch-Site: same-origin`，命令行或脚本直接发一律 403。确认短语由客户端自动填，不再手打；页面里没有 `window.confirm` / `window.prompt`。
+启动请求只校验 `confirm: 'IRREVERSIBLE'` 字段与状态机；每次尝试都会把 `origin` / `sec-fetch-site` / `host` 记进 `journal.jsonl`，事后可查。早前那层来源校验已删除——宿主页面自己的 fetch 不带 `Origin`，那层校验只会把主人挡在外面。
+
+确认界面是内联内容，不是浮层：设置面板内 `position: fixed` 会被祖先的裁切与层叠上下文吃掉。面板进入 `LOCKED`、`CORRUPT` 或 `blocked` 后整块变成纯文本，日期、时区、保存、启动按钮都不再渲染，`saveTime` / `startLock` 也会提前返回。
+
+确认短语由客户端自动填，不再手打；页面里没有 `window.confirm` / `window.prompt`。
 
 ## 自测
 

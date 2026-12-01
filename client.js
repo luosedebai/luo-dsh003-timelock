@@ -153,9 +153,12 @@ window.__ModuleLoader__.load({
       if (!status) return h('div', { style: S.hint }, '读取单向时间锁状态…')
       if (status.error) return h('div', { style: S.hint }, '读取状态失败：' + status.error)
 
-      var locked = status.state === 'LOCKED'
+      // 冻结：只要后端说 blocked（LOCKED / 损坏 / 无解锁时间），面板就不给任何可点的修改项。
+      // 宁可把修改变成只读，也不让「状态读不出来」变成可编辑。
+      var frozen = status.state === 'LOCKED' || status.state === 'CORRUPT' || status.corrupt === true || status.blocked === true
 
       function saveTime() {
+        if (frozen) { setMsg('已锁定：解锁时间不可修改。'); return }
         setBusy(true)
         setMsg('')
         api('/config', { at: at.replace('T', ' '), tz: tz })
@@ -165,7 +168,11 @@ window.__ModuleLoader__.load({
       }
 
       /** 点「确定启动」只打开第一轮确认，不直接发请求。 */
-      function startLock() { setMsg(''); setAsk(1) }
+      function startLock() {
+        if (frozen) { setMsg('已锁定：不提供启动入口。'); return }
+        setMsg('')
+        setAsk(1)
+      }
 
       /** 三轮都点过之后才真正发 /enable。 */
       function runEnable() {
@@ -185,21 +192,16 @@ window.__ModuleLoader__.load({
         3: { title: '最后一步', lines: ['再点一次就真的锁上了：', '没有提前解除、没有延期、没有暂停、不能改时间。'], ok: '立即启动', cancel: '取消', swap: false, danger: true },
       }
       var step = STEPS[ask]
+      // 不用 position:fixed 覆盖层：设置面板的祖先容器会把它裁掉，实测渲染不出来。
+      // 改成面板内的内联块，跟着内容流走，一定可见。
       var dialog = !step ? null : h('div', {
         style: {
-          position: 'fixed', inset: 0, zIndex: 9999, display: 'flex',
-          alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.45)',
+          maxWidth: 460, padding: '14px 16px', borderRadius: 10,
+          background: 'rgba(217,119,6,0.10)',
+          border: '1px solid var(--dsw-alias-text-warning, #d97706)',
+          display: 'flex', flexDirection: 'column', gap: 8,
         },
       },
-        h('div', {
-          style: {
-            minWidth: 340, maxWidth: 460, padding: '18px 20px', borderRadius: 12,
-            background: 'var(--dsw-alias-bg-elevated, #fff)', color: 'inherit',
-            border: '1px solid var(--dsw-alias-border-subtle)',
-            display: 'flex', flexDirection: 'column', gap: 10,
-            boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
-          },
-        },
           h('div', { style: { fontSize: 14, fontWeight: 600 } }, step.title),
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
             step.lines.map(function (line, i) { return h('div', { key: i, style: S.hint }, line) })),
@@ -212,20 +214,20 @@ window.__ModuleLoader__.load({
               : [
                   h('button', { key: 'no', style: S.btn, onClick: function () { setAsk(0) } }, step.cancel),
                   h('button', { key: 'ok', style: step.danger ? S.danger : S.btn, onClick: function () { ask >= 3 ? runEnable() : setAsk(ask + 1) } }, step.ok),
-                ])))
+                ]))
 
       var head = h('div', { style: S.row },
         h('span', { style: { fontSize: 14, fontWeight: 600 } }, '不可撤销单向时间锁'),
-        h('span', { style: S.badge(locked) }, STATE_TEXT[status.state] || status.state),
+        h('span', { style: S.badge(frozen) }, STATE_TEXT[status.state] || status.state),
         status.corrupt ? h('span', { style: S.badge(true) }, '完整性校验失败') : null)
 
-      if (locked) {
+      if (frozen) {
         return h('div', { style: S.wrap }, head,
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
             h('div', { style: S.hint }, '解锁时间：' + (status.unlockAt || '—') + '（' + (status.timezone || '') + '）'),
             h('div', { style: S.hint }, '剩余：' + remainText(status.remainingMs)),
             h('div', { style: S.hint }, '可信时间源：' + (status.trusted ? '已校时（多源中位数）' : '未校时 · 用单调时钟推算'))),
-          h('p', { style: S.hint }, '锁定生效中。本面板不再提供任何可点的修改项。'))
+          h('p', { style: S.hint }, '锁定生效中：解锁时间与状态字段已冻结。本面板不提供任何可点的修改、延期、暂停或解除入口。'))
       }
 
       return h('div', { style: S.wrap }, head,

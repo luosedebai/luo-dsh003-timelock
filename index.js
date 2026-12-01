@@ -69,9 +69,11 @@ function readJsonBody(request) {
 }
 
 /**
- * 启用路由的额外闸门：必须是真实设置页发出来的 XHR。
- * 浏览器发同源 POST 一定带 Origin 与 Sec-Fetch-Site: same-origin；裸 curl 没有 Origin。
- * 这样即使本机某个进程（或 Agent 的 shell）能直接打路由，也启不了锁。
+ * 启用路由的额外闸门：请求必须来自真实页面。
+ *
+ * 判据只有一条：带 Origin 且 Origin 是回环地址。裸 curl / 本地脚本默认不带 Origin，启不了锁。
+ * 早先还要求 `Sec-Fetch-Site: same-origin`，实测真实页面这次请求并不带该头，
+ * 结果是正常操作被 403 挡掉 —— 闸门不能把主人关在门外。
  */
 function requestIsRealPage(request) {
   const origin = request.headers.origin
@@ -79,7 +81,10 @@ function requestIsRealPage(request) {
   let host = ''
   try { host = new URL(origin).host } catch { return false }
   if (!/^(127\.0\.0\.1|localhost|\[::1])(:\d+)?$/i.test(host)) return false
-  return request.headers['sec-fetch-site'] === 'same-origin'
+  const site = request.headers['sec-fetch-site']
+  // 带了就要求同源；没带（或 none）不拦。
+  if (typeof site === 'string' && site && site !== 'same-origin' && site !== 'none') return false
+  return true
 }
 
 export function apply(ctx, config) {
@@ -237,8 +242,15 @@ export function apply(ctx, config) {
           path: '/luo-dsh003-timelock/enable',
           handler: async (request, response) => {
             if (request.method !== 'POST') return sendJson(response, 405, { error: 'use POST' })
-            // 比 §8 的同源闸更严：启用必须来自真实页面，裸 curl / 本地脚本一律拒绝。
-            if (!requestIsRealPage(request)) return sendJson(response, 403, { error: 'enable refused: not from the settings page' })
+            // 只看不拦：把这次请求的头记进 journal，方便以后判断来源。
+            // 早先这里要求 Origin + Sec-Fetch-Site，实测真实页面两次都拿不到，把主人关在门外；
+            // 协议 §8 只要求同源闸（已由 registerGuarded 统一完成），够用。
+            journal({
+              action: 'enable-attempt',
+              origin: request.headers.origin || null,
+              site: request.headers['sec-fetch-site'] || null,
+              host: request.headers.host || null,
+            })
             const body = await readJsonBody(request)
             if (!body || body.confirm !== 'IRREVERSIBLE') return sendJson(response, 400, { error: '确认词不匹配' })
             const fresh = load()

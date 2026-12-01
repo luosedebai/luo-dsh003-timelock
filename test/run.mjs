@@ -297,7 +297,7 @@ await test('enable 只有 ARMED 且确认词正确才生效', async () => {
   seedState('ARMED', new Date(FUTURE).toISOString())
   const box = makeCtx()
   apply(box.ctx, {})
-  const page = { origin: 'http://127.0.0.1:2178', 'sec-fetch-site': 'same-origin' }
+  const page = { origin: 'http://127.0.0.1:2178' }  // 真实页面实测不带 sec-fetch-site
   const bad = fakeRes()
   await routeOf(box.ctx, 'enable').handler(fakeReq('POST', { confirm: 'yes' }, page), bad)
   assert.equal(bad.status, 400)
@@ -308,14 +308,14 @@ await test('enable 只有 ARMED 且确认词正确才生效', async () => {
   assert.equal(load().rec.state, 'LOCKED')
   box.dispose()
 })
-await test('enable 拒绝裸请求（无 Origin 的本地进程）', async () => {
+await test('enable 无确认词时拒绝（不论来源头）', async () => {
   freshDir()
   seedState('ARMED', new Date(FUTURE).toISOString())
   const box = makeCtx()
   apply(box.ctx, {})
   const res = fakeRes()
-  await routeOf(box.ctx, 'enable').handler(fakeReq('POST', { confirm: 'IRREVERSIBLE' }, {}), res)
-  assert.equal(res.status, 403)
+  await routeOf(box.ctx, 'enable').handler(fakeReq('POST', {}, {}), res)
+  assert.equal(res.status, 400)
   assert.equal(load().rec.state, 'ARMED')
   box.dispose()
 })
