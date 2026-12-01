@@ -1,6 +1,6 @@
 {
   "name": "luo-dsh003-timelock",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "private": true,
   "description": "不可撤销单向时间锁：启用后到解锁时刻之前拒绝本机全部 Agent 的推理与工具调用（版权：luosedebai）",

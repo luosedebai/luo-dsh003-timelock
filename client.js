@@ -134,6 +134,9 @@ window.__ModuleLoader__.load({
       var msgState = React.useState('')
       var msg = msgState[0]
       var setMsg = msgState[1]
+      var askState = React.useState(0)
+      var ask = askState[0]
+      var setAsk = askState[1]
       var busyState = React.useState(false)
       var busy = busyState[0]
       var setBusy = busyState[1]
@@ -161,21 +164,55 @@ window.__ModuleLoader__.load({
           .then(function () { setBusy(false) })
       }
 
-      function startLock() {
-        // 三道确认：两次把人从误触里拽出来，第三次要求手打确认词。
-        var when = at ? at.replace('T', ' ') : '（未设置）'
-        if (!window.confirm('确定启动单向时间锁？\n\n解锁时间：' + when + '（' + tz + '）\n\n启动之后：任务立即停止，解锁时间永久固定，没有任何提前解除、延期或暂停的功能。')) return
-        if (!window.confirm('再确认一次。\n\n从现在到 ' + when + ' 之前，这个 DSH 环境将无法用于任何任务。\n\n确定要继续吗？')) return
-        var typed = window.prompt('最后一步：手动输入确认词 ' + PHRASE + '（区分大小写）。\n\n输入错了就取消，什么都不会发生。')
-        if (typed === null) return
-        if (String(typed).trim() !== PHRASE) { setMsg('确认词不匹配，未启动。'); return }
+      /** 点「确定启动」只打开第一轮确认，不直接发请求。 */
+      function startLock() { setMsg(''); setAsk(1) }
+
+      /** 三轮都点过之后才真正发 /enable。 */
+      function runEnable() {
+        setAsk(0)
         setBusy(true)
-        setMsg('')
         api('/enable', { confirm: PHRASE })
           .then(function (d) { setMsg('已锁定，解锁时间 ' + (d.unlockAt || '')); refresh() })
           .catch(function (e) { setMsg('启动失败：' + e.message) })
           .then(function () { setBusy(false) })
       }
+
+      /** 三轮确认的文案与按钮顺序。第 2 轮故意把「继续」换到左边，避免手快连点。 */
+      var when = at ? at.replace('T', ' ') : '（未设置）'
+      var STEPS = {
+        1: { title: '确定启动单向时间锁？', lines: ['解锁时间：' + when + '（' + tz + '）', '启动之后任务立即停止，解锁时间永久固定。'], ok: '继续', cancel: '取消', swap: false },
+        2: { title: '再确认一次', lines: ['从现在到 ' + when + ' 之前，', '这个 DSH 环境将无法用于任何任务。'], ok: '继续', cancel: '取消', swap: true },
+        3: { title: '最后一步', lines: ['再点一次就真的锁上了：', '没有提前解除、没有延期、没有暂停、不能改时间。'], ok: '立即启动', cancel: '取消', swap: false, danger: true },
+      }
+      var step = STEPS[ask]
+      var dialog = !step ? null : h('div', {
+        style: {
+          position: 'fixed', inset: 0, zIndex: 9999, display: 'flex',
+          alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.45)',
+        },
+      },
+        h('div', {
+          style: {
+            minWidth: 340, maxWidth: 460, padding: '18px 20px', borderRadius: 12,
+            background: 'var(--dsw-alias-bg-elevated, #fff)', color: 'inherit',
+            border: '1px solid var(--dsw-alias-border-subtle)',
+            display: 'flex', flexDirection: 'column', gap: 10,
+            boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
+          },
+        },
+          h('div', { style: { fontSize: 14, fontWeight: 600 } }, step.title),
+          h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+            step.lines.map(function (line, i) { return h('div', { key: i, style: S.hint }, line) })),
+          h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 4 } },
+            step.swap
+              ? [
+                  h('button', { key: 'ok', style: step.danger ? S.danger : S.btn, onClick: function () { setAsk(ask + 1) } }, step.ok),
+                  h('button', { key: 'no', style: S.btn, onClick: function () { setAsk(0) } }, step.cancel),
+                ]
+              : [
+                  h('button', { key: 'no', style: S.btn, onClick: function () { setAsk(0) } }, step.cancel),
+                  h('button', { key: 'ok', style: step.danger ? S.danger : S.btn, onClick: function () { ask >= 3 ? runEnable() : setAsk(ask + 1) } }, step.ok),
+                ])))
 
       var head = h('div', { style: S.row },
         h('span', { style: { fontSize: 14, fontWeight: 600 } }, '不可撤销单向时间锁'),
@@ -209,7 +246,8 @@ window.__ModuleLoader__.load({
           h('button', { style: S.danger, disabled: busy, onClick: startLock }, '确定启动'),
           busy ? h('span', { style: S.hint }, '处理中…') : null),
         msg ? h('p', { style: S.hint }, msg) : null,
-        h('p', { style: S.hint }, '启动前可以随时改时间、反复保存。「确定启动」会连弹三次确认，最后一次要手动输入确认词；一旦启动，解锁时间永久固定。'),
+        h('p', { style: S.hint }, '启动前可以随时改时间、反复保存。「确定启动」会连弹三轮确认，第二轮按钮位置会调换，第三轮点下去才真正锁定；一旦启动，解锁时间永久固定。'),
+        dialog,
         h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2 } },
           h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-text-secondary)' } }, '版权'),
           h('span', { style: { fontSize: 11, opacity: 0.7 } }, '© luosedebai')))
