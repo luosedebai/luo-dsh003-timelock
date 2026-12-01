@@ -41,11 +41,11 @@
     }
   },
   "author": "luosedebai",
-"contributors": [
-  {
-    "name": "DeepSeek",
-    "url": "https://www.deepseek.com",
-    "contribution": "49%"
-  }
-],
+  "contributors": [
+    {
+      "name": "DeepSeek",
+      "url": "https://www.deepseek.com",
+      "contribution": "49%"
+    }
+  ]
 }
