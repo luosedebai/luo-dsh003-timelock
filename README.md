@@ -17,7 +17,7 @@
 3. 把整个目录复制到 `~/.dsh/profiles/desktop/node_modules/luo-dsh003-timelock/`。
 4. 重启 DSH。`node bin/cli.mjs status` 应显示 `UNCONFIGURED`。
 
-## 状态机（只增不减）
+## 状态机
 
 ```text
 UNCONFIGURED --arm--> ARMED --enable--> LOCKED --到期--> UNLOCKED
@@ -35,7 +35,7 @@ UNCONFIGURED --arm--> ARMED --enable--> LOCKED --到期--> UNLOCKED
 
 判定路径全同步、无 IO：状态在 `apply` 时读入内存，时间用每 10 分钟与网络校时一次后由单调时钟推算。
 
-## 状态存储（工作区与 profile 之外）
+## 状态存储
 
 ```text
 %LOCALAPPDATA%\luo-timelock
@@ -93,7 +93,7 @@ node test/run.mjs
 
 30 项：状态机单向性、判定表、时间夹逼、双副本自愈 / 双损坏 / 删文件、以及用假 ctx 驱动真实 `apply()` 验证钩子返回。跑在临时目录，不碰真实锁，不联网。
 
-## 已知限制（不要当成已验证的能力）
+## 已知限制
 
 1. **本插件只在 DSH 进程内生效**。删掉 `~/.dsh/profiles/desktop/node_modules/luo-dsh003-timelock/`、改回 `package.json` 的依赖行、或换一个 DSH 安装，锁就不再加载。
 2. 因此「重启电脑后仍锁定」只有在插件仍被装载时才成立；「删除插件目录不能解除」不成立。
