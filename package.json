@@ -1,0 +1,44 @@
+{
+  "name": "luo-dsh003-timelock",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "不可撤销单向时间锁：启用后到解锁时刻之前拒绝本机全部 Agent 的推理与工具调用（版权：luosedebai）",
+  "license": "UNLICENSED",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "timelock",
+    "irreversible",
+    "local"
+  ],
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "lib",
+    "bin",
+    "README.md"
+  ],
+  "bin": {
+    "luo-timelock": "./bin/cli.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  },
+  "author": "luosedebai"
+}
